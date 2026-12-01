@@ -6,6 +6,13 @@ Credentials are read from .env.ftp in the same directory:
     FTP_HOST=ftp.yourdomain.com
     FTP_USER=your-username
     FTP_PASS=your-password
+    FTP_TLS=1            (optional — use encrypted FTPS)
+
+Environment variables with the same names override .env.ftp (used by CI).
+
+Flags:
+    --dry-run   show pending changes, change nothing
+    --yes, -y   don't ask for confirmation (for automated deploys)
 """
 
 import ftplib
@@ -45,8 +52,10 @@ def load_env():
             if line and not line.startswith("#") and "=" in line:
                 k, _, v = line.partition("=")
                 env[k.strip()] = v.strip().strip('"').strip("'")
-    merged = {**env, **{k: os.environ[k] for k in ("FTP_HOST", "FTP_USER", "FTP_PASS") if k in os.environ}}
-    return merged.get("FTP_HOST"), merged.get("FTP_USER"), merged.get("FTP_PASS")
+    keys = ("FTP_HOST", "FTP_USER", "FTP_PASS", "FTP_TLS")
+    merged = {**env, **{k: os.environ[k] for k in keys if os.environ.get(k)}}
+    use_tls = merged.get("FTP_TLS", "").lower() in ("1", "true", "yes")
+    return merged.get("FTP_HOST"), merged.get("FTP_USER"), merged.get("FTP_PASS"), use_tls
 
 
 # ── FTP helpers ───────────────────────────────────────────────────────────────
@@ -122,9 +131,10 @@ def ftp_delete(ftp, remote_path):
 # ── Main ──────────────────────────────────────────────────────────────────────
 def main():
     dry_run = any(a in ("--dry-run", "--dry_run") for a in sys.argv[1:])
+    assume_yes = any(a in ("--yes", "-y") for a in sys.argv[1:])
 
     # Credentials
-    ftp_host, ftp_user, ftp_pass = load_env()
+    ftp_host, ftp_user, ftp_pass, use_tls = load_env()
     if not all([ftp_host, ftp_user, ftp_pass]):
         print(c(R+B, "Error: FTP credentials not configured."))
         print(f"\nCreate {ENV_FILE} with:")
@@ -147,8 +157,13 @@ def main():
 
     # Connect
     try:
-        ftp = ftplib.FTP(ftp_host, timeout=30)
-        ftp.login(ftp_user, ftp_pass)
+        if use_tls:
+            ftp = ftplib.FTP_TLS(ftp_host, timeout=30)
+            ftp.login(ftp_user, ftp_pass)
+            ftp.prot_p()  # encrypt file transfers too, not just the login
+        else:
+            ftp = ftplib.FTP(ftp_host, timeout=30)
+            ftp.login(ftp_user, ftp_pass)
         ftp.set_pasv(True)
     except Exception as e:
         print(c(R+B, f"Connection failed: {e}"))
@@ -228,13 +243,16 @@ def main():
         return
 
     # Confirm
-    try:
-        answer = input(c(B, "Proceed with sync? [y/N] ")).strip().lower()
-    except (KeyboardInterrupt, EOFError):
-        print()
-        print(c(DIM, "\nSync cancelled."))
-        ftp.quit()
-        return
+    if assume_yes:
+        answer = "y"
+    else:
+        try:
+            answer = input(c(B, "Proceed with sync? [y/N] ")).strip().lower()
+        except (KeyboardInterrupt, EOFError):
+            print()
+            print(c(DIM, "\nSync cancelled."))
+            ftp.quit()
+            return
 
     if answer != "y":
         print()
