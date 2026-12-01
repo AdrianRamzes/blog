@@ -1,0 +1,60 @@
+# Deploys ./public to the web host over FTP.
+#
+# Runs automatically when a push to master changes anything in public/.
+# Can also be started by hand from
+# the GitHub "Actions" tab → "Deploy to FTP" → "Run workflow".
+#
+# Needs these repository secrets (Settings → Secrets and variables → Actions):
+#   FTP_HOST, FTP_USER, FTP_PASS
+# Optional repository variable (same page, "Variables" tab):
+#   FTP_TLS = 1   → use encrypted FTPS
+
+name: Deploy to FTP
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "public/**"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run only (show what would change, upload nothing)"
+        type: boolean
+        default: true
+
+# The job only needs to read the repo.
+permissions:
+  contents: read
+
+# Never run two deploys at once; a newer push waits for the running one.
+concurrency:
+  group: ftp-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sync public/ to FTP
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+          FTP_TLS: ${{ vars.FTP_TLS }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 sync-ftp.py --dry-run
+          else
+            python3 sync-ftp.py --yes
+          fi

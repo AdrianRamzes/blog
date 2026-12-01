@@ -6,10 +6,19 @@ Credentials are read from .env.ftp in the same directory:
     FTP_HOST=ftp.yourdomain.com
     FTP_USER=your-username
     FTP_PASS=your-password
+    FTP_TLS=1            (optional — use encrypted FTPS)
+
+Environment variables with the same names override .env.ftp (used by CI).
+
+Flags:
+    --dry-run   show pending changes, change nothing
+    --yes, -y   don't ask for confirmation (for automated deploys)
 """
 
 import ftplib
 import hashlib
+import io
+import json
 import os
 import sys
 import time
@@ -36,6 +45,10 @@ LOCAL_DIR  = SCRIPT_DIR / "public"
 REMOTE_DIR = "/"
 ENV_FILE   = SCRIPT_DIR / ".env.ftp"
 
+# Stored on the server after each sync: {path: sha256} of every uploaded file.
+# Lets us spot edits that don't change a file's size (e.g. fixing a typo).
+MANIFEST_NAME = ".sync-manifest.json"
+
 
 def load_env():
     env = {}
@@ -45,8 +58,10 @@ def load_env():
             if line and not line.startswith("#") and "=" in line:
                 k, _, v = line.partition("=")
                 env[k.strip()] = v.strip().strip('"').strip("'")
-    merged = {**env, **{k: os.environ[k] for k in ("FTP_HOST", "FTP_USER", "FTP_PASS") if k in os.environ}}
-    return merged.get("FTP_HOST"), merged.get("FTP_USER"), merged.get("FTP_PASS")
+    keys = ("FTP_HOST", "FTP_USER", "FTP_PASS", "FTP_TLS")
+    merged = {**env, **{k: os.environ[k] for k in keys if os.environ.get(k)}}
+    use_tls = merged.get("FTP_TLS", "").lower() in ("1", "true", "yes")
+    return merged.get("FTP_HOST"), merged.get("FTP_USER"), merged.get("FTP_PASS"), use_tls
 
 
 # ── FTP helpers ───────────────────────────────────────────────────────────────
@@ -89,9 +104,33 @@ def local_files(local_dir):
     result = {}
     for path in sorted(local_dir.rglob("*")):
         if path.is_file():
-            rel = str(path.relative_to(local_dir))
+            rel = path.relative_to(local_dir).as_posix()
             result[rel] = path.stat().st_size
     return result
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def ftp_read_manifest(ftp):
+    """Return {path: sha256} saved by the previous sync, or {} if none."""
+    buf = io.BytesIO()
+    try:
+        ftp.retrbinary(f"RETR {REMOTE_DIR.rstrip('/')}/{MANIFEST_NAME}", buf.write)
+        data = json.loads(buf.getvalue().decode("utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def ftp_write_manifest(ftp, manifest):
+    data = json.dumps(manifest, indent=0, sort_keys=True).encode("utf-8")
+    ftp.storbinary(f"STOR {REMOTE_DIR.rstrip('/')}/{MANIFEST_NAME}", io.BytesIO(data))
 
 
 def ftp_mkdirs(ftp, remote_path):
@@ -122,9 +161,10 @@ def ftp_delete(ftp, remote_path):
 # ── Main ──────────────────────────────────────────────────────────────────────
 def main():
     dry_run = any(a in ("--dry-run", "--dry_run") for a in sys.argv[1:])
+    assume_yes = any(a in ("--yes", "-y") for a in sys.argv[1:])
 
     # Credentials
-    ftp_host, ftp_user, ftp_pass = load_env()
+    ftp_host, ftp_user, ftp_pass, use_tls = load_env()
     if not all([ftp_host, ftp_user, ftp_pass]):
         print(c(R+B, "Error: FTP credentials not configured."))
         print(f"\nCreate {ENV_FILE} with:")
@@ -147,8 +187,13 @@ def main():
 
     # Connect
     try:
-        ftp = ftplib.FTP(ftp_host, timeout=30)
-        ftp.login(ftp_user, ftp_pass)
+        if use_tls:
+            ftp = ftplib.FTP_TLS(ftp_host, timeout=30)
+            ftp.login(ftp_user, ftp_pass)
+            ftp.prot_p()  # encrypt file transfers too, not just the login
+        else:
+            ftp = ftplib.FTP(ftp_host, timeout=30)
+            ftp.login(ftp_user, ftp_pass)
         ftp.set_pasv(True)
     except Exception as e:
         print(c(R+B, f"Connection failed: {e}"))
@@ -162,16 +207,21 @@ def main():
         ftp.quit()
         sys.exit(1)
 
-    local = local_files(LOCAL_DIR)
+    remote.pop(MANIFEST_NAME, None)  # our own bookkeeping file, never delete it
+    manifest = ftp_read_manifest(ftp)
 
-    # Categorise
+    local = local_files(LOCAL_DIR)
+    hashes = {p: file_sha256(LOCAL_DIR / p) for p in local}
+
+    # Categorise — a file counts as changed if its size differs, or its content
+    # differs from what the last sync uploaded (or it isn't in the manifest yet).
+    def changed(p):
+        return local[p] != remote[p] or manifest.get(p) != hashes[p]
+
     new_files     = sorted(p for p in local  if p not in remote)
     deleted_files = sorted(p for p in remote if p not in local)
-    updated_files = sorted(
-        p for p in local
-        if p in remote and local[p] != remote[p]
-    )
-    unchanged = sum(1 for p in local if p in remote and local[p] == remote[p])
+    updated_files = sorted(p for p in local if p in remote and changed(p))
+    unchanged = sum(1 for p in local if p in remote and not changed(p))
 
     total_changes = len(new_files) + len(deleted_files) + len(updated_files)
 
@@ -228,13 +278,16 @@ def main():
         return
 
     # Confirm
-    try:
-        answer = input(c(B, "Proceed with sync? [y/N] ")).strip().lower()
-    except (KeyboardInterrupt, EOFError):
-        print()
-        print(c(DIM, "\nSync cancelled."))
-        ftp.quit()
-        return
+    if assume_yes:
+        answer = "y"
+    else:
+        try:
+            answer = input(c(B, "Proceed with sync? [y/N] ")).strip().lower()
+        except (KeyboardInterrupt, EOFError):
+            print()
+            print(c(DIM, "\nSync cancelled."))
+            ftp.quit()
+            return
 
     if answer != "y":
         print()
@@ -278,6 +331,14 @@ def main():
             errors.append((rel, str(e)))
             print(c(R, f"✗") + c(DIM, f"  {elapsed:.1f}s"))
             print(c(R, f"       {e}"))
+
+    # Record what's on the server now; files that failed are left out so the
+    # next run retries them.
+    failed = {path for path, _ in errors}
+    try:
+        ftp_write_manifest(ftp, {p: h for p, h in hashes.items() if p not in failed})
+    except Exception as e:
+        errors.append((MANIFEST_NAME, str(e)))
 
     ftp.quit()
     print()
