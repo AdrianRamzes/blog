@@ -49,6 +49,9 @@ ENV_FILE   = SCRIPT_DIR / ".env.ftp"
 # Lets us spot edits that don't change a file's size (e.g. fixing a typo).
 MANIFEST_NAME = ".sync-manifest.json"
 
+# OS junk that should never be published (and is removed from the server).
+IGNORED_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
+
 
 def load_env():
     env = {}
@@ -103,7 +106,7 @@ def local_files(local_dir):
     """Return {relative_path: size_bytes} for all files under local_dir."""
     result = {}
     for path in sorted(local_dir.rglob("*")):
-        if path.is_file():
+        if path.is_file() and path.name not in IGNORED_NAMES:
             rel = path.relative_to(local_dir).as_posix()
             result[rel] = path.stat().st_size
     return result
