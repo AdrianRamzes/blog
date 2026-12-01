@@ -17,6 +17,8 @@ Flags:
 
 import ftplib
 import hashlib
+import io
+import json
 import os
 import sys
 import time
@@ -42,6 +44,10 @@ SCRIPT_DIR = Path(__file__).parent.resolve()
 LOCAL_DIR  = SCRIPT_DIR / "public"
 REMOTE_DIR = "/"
 ENV_FILE   = SCRIPT_DIR / ".env.ftp"
+
+# Stored on the server after each sync: {path: sha256} of every uploaded file.
+# Lets us spot edits that don't change a file's size (e.g. fixing a typo).
+MANIFEST_NAME = ".sync-manifest.json"
 
 
 def load_env():
@@ -98,9 +104,33 @@ def local_files(local_dir):
     result = {}
     for path in sorted(local_dir.rglob("*")):
         if path.is_file():
-            rel = str(path.relative_to(local_dir))
+            rel = path.relative_to(local_dir).as_posix()
             result[rel] = path.stat().st_size
     return result
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def ftp_read_manifest(ftp):
+    """Return {path: sha256} saved by the previous sync, or {} if none."""
+    buf = io.BytesIO()
+    try:
+        ftp.retrbinary(f"RETR {REMOTE_DIR.rstrip('/')}/{MANIFEST_NAME}", buf.write)
+        data = json.loads(buf.getvalue().decode("utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def ftp_write_manifest(ftp, manifest):
+    data = json.dumps(manifest, indent=0, sort_keys=True).encode("utf-8")
+    ftp.storbinary(f"STOR {REMOTE_DIR.rstrip('/')}/{MANIFEST_NAME}", io.BytesIO(data))
 
 
 def ftp_mkdirs(ftp, remote_path):
@@ -177,16 +207,21 @@ def main():
         ftp.quit()
         sys.exit(1)
 
-    local = local_files(LOCAL_DIR)
+    remote.pop(MANIFEST_NAME, None)  # our own bookkeeping file, never delete it
+    manifest = ftp_read_manifest(ftp)
 
-    # Categorise
+    local = local_files(LOCAL_DIR)
+    hashes = {p: file_sha256(LOCAL_DIR / p) for p in local}
+
+    # Categorise — a file counts as changed if its size differs, or its content
+    # differs from what the last sync uploaded (or it isn't in the manifest yet).
+    def changed(p):
+        return local[p] != remote[p] or manifest.get(p) != hashes[p]
+
     new_files     = sorted(p for p in local  if p not in remote)
     deleted_files = sorted(p for p in remote if p not in local)
-    updated_files = sorted(
-        p for p in local
-        if p in remote and local[p] != remote[p]
-    )
-    unchanged = sum(1 for p in local if p in remote and local[p] == remote[p])
+    updated_files = sorted(p for p in local if p in remote and changed(p))
+    unchanged = sum(1 for p in local if p in remote and not changed(p))
 
     total_changes = len(new_files) + len(deleted_files) + len(updated_files)
 
@@ -296,6 +331,14 @@ def main():
             errors.append((rel, str(e)))
             print(c(R, f"✗") + c(DIM, f"  {elapsed:.1f}s"))
             print(c(R, f"       {e}"))
+
+    # Record what's on the server now; files that failed are left out so the
+    # next run retries them.
+    failed = {path for path, _ in errors}
+    try:
+        ftp_write_manifest(ftp, {p: h for p, h in hashes.items() if p not in failed})
+    except Exception as e:
+        errors.append((MANIFEST_NAME, str(e)))
 
     ftp.quit()
     print()

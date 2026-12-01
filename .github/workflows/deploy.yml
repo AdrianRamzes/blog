@@ -23,6 +23,10 @@ on:
         type: boolean
         default: true
 
+# The job only needs to read the repo.
+permissions:
+  contents: read
+
 # Never run two deploys at once; a newer push waits for the running one.
 concurrency:
   group: ftp-deploy
