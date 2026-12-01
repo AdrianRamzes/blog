@@ -1,7 +1,7 @@
 # Deploys ./public to the web host over FTP.
 #
-# Runs automatically when a push to master changes anything in public/
-# (or this workflow / the sync script). Can also be started by hand from
+# Runs automatically when a push to master changes anything in public/.
+# Can also be started by hand from
 # the GitHub "Actions" tab → "Deploy to FTP" → "Run workflow".
 #
 # Needs these repository secrets (Settings → Secrets and variables → Actions):
@@ -16,8 +16,6 @@ on:
     branches: [master]
     paths:
       - "public/**"
-      - "sync-ftp.py"
-      - ".github/workflows/deploy.yml"
   workflow_dispatch:
     inputs:
       dry_run:
