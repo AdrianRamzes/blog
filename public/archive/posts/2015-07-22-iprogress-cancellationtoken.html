@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../../default.css?v=2">
+    <title>Użycie IProgress i CancellationToken</title>
+    <style>
+      pre { background: rgba(127,127,127,0.12); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-size: 0.8em; line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <header><a href="../../index.html">Adrian Ramzes</a></header>
+    <main>
+        <h6>2015-07-22</h6>
+        <h1>Użycie IProgress i CancellationToken</h1>
+        <p>Pisząc aplikację wielowątkowe często istnieje potrzeba raportowania aktualnego postępu lub przerwania obliczeń &quot;z zewnątrz&quot;.<br />
+        Klasa <strong>BackgroundWorker</strong> dostarcza do tego gotowe metody. Jednak jak to zrobić gdy pracujemy z klasą <strong>Task</strong>?</p>
+        <h3>1) Raportowanie:</h3>
+        <p>Jednym z możliwych sposobów, rozwiązania tego problemu, jest użycie obiektów implementujących interface <code>IProgress&lt;T&gt;</code>.<br />
+        Metoda, która ma wykonywać się asynchronicznie, jako parametr powinna przyjmować obiekty typu <code>IProgress&lt;T&gt;</code>:</p>
+        <pre><code class="language-csharp">Task DoSomeWorkAsync(IProgress&lt;int&gt; progress)
+</code></pre>
+        <p>Obiekt ten zawiera metodę <code>Report(T)</code>, która jako parametr przyjmuje typ generyczny w tym przypadku będzie to int.<br />
+        Wywołanie tych obliczeń wygląda w następujący sposób:</p>
+        <pre><code class="language-csharp">var progressIndicator = new Progress&lt;int&gt;(ReportProgress);
+await DoSomeWorkAsync(progressIndicator, token);
+.
+.
+.
+private Task DoSomeWorkAsync(IProgress&lt;int&gt; progress)
+{
+    return Task.Run(() =&gt;
+    {
+        for (int i = 0; i &lt; int.MaxValue; i++)
+        {
+            progress.Report(i);
+        }
+    });
+}
+</code></pre>
+        <p>do tego metoda raportująca:</p>
+        <pre><code class="language-csharp">private void ReportProgress(int value)
+{
+    Console.WriteLine(&quot;Current progress: {0}&quot;, value);
+}
+</code></pre>
+        <h3>2) Przerwanie obliczeń:</h3>
+        <p>Do metody asynchronicznej przekazujemy dodatkowy parametr: <strong>CancellationToken</strong>.<br />
+        Dzięki temu możemy, wewnątrz metody, sprawdzać czy nie przyszło żądanie o przerwanie obliczeń.<br />
+        Wystarczy sprawdzić stan flagi <strong>IsCancellationRequested</strong>.</p>
+        <pre><code class="language-csharp">private Task DoSomeWorkAsync(CancellationToken cancellationToken)
+{
+    return Task.Run(() =&gt;
+    {
+        for (int i = 0; i &lt; int.MaxValue; i++)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+        }
+    });
+}
+</code></pre>
+        <p>wywołanie metody w tym przypadku wygląda tak:</p>
+        <pre><code class="language-csharp">var cts = new CancellationTokenSource();
+var token = cts.Token;
+await DoSomeWorkAsync(token);
+</code></pre>
+        <p>oraz żądanie przerwania:</p>
+        <pre><code class="language-csharp">cts.Cancel();
+</code></pre>
+        <p><strong>Cały działający kod z przykładem (pomimo tego, że ma on tylko 55 linii) jak zawsze dostępny na <a href="https://github.com/AdrianRamzes/IPorgressConsoleDemo">GitHub</a>😉</strong></p>
+    </main>
+    <footer><a href="../../index.html">Adrian Ramzes</a></footer>
+  </body>
+</html>

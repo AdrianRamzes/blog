@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../../default.css?v=2">
+    <title>Yield return</title>
+    <style>
+      pre { background: rgba(127,127,127,0.12); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-size: 0.8em; line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <header><a href="../../index.html">Adrian Ramzes</a></header>
+    <main>
+        <h6>2015-09-06</h6>
+        <h1>Yield return</h1>
+        <p>Metodę, która zwraca obiekt (kolekcję) <code>IEnumerable&lt;T&gt;</code> możemy napisać używając <code>yield return</code>.<br />
+        Jeżeli w ciele metody znajduje się słowo kluczowe</p>
+        <p><code>yield</code> to jej wywołanie nie powoduje od razu wykonania kodu - odwrotnie niż to ma miejsce w zwykłych metodach.</p>
+        <p>Załóżmy, że mamy funkcję, która wraca nam <code>IEnumerable&lt;int&gt;</code> kolejnych liczb naturalnych:</p>
+        <pre><code class="language-csharp">private static IEnumerable&lt;int&gt; Regular(int size)
+{
+    var result = new int[size];
+
+    for (int i = 0; i &lt; size; i++)
+    {
+        result[i] = i;
+    }
+
+    return result;
+}
+</code></pre>
+        <p>Jeśli wywołamy ją w następujący sposób:</p>
+        <pre><code class="language-csharp">var regular = Regular(1000);
+var x = regular.ElementAt(0);
+</code></pre>
+        <p>to pomimo tego, że potrzebujemy jedynie pierwszy element kolekcji, zużyliśmy tyle samo zasobów pamięci i procesora co dla tysięcznego elementu.<br />
+        Jest to ogromne marnotrawstwo!</p>
+        <p>Gdyby ciało metody wyglądało tak:</p>
+        <pre><code class="language-csharp">private static IEnumerable&lt;int&gt; Yield(int count)
+{
+    for (int i = 0; i &lt; count; i++)
+    {
+        yield return i;
+    }
+}
+</code></pre>
+        <p>to pętla wykona się tylko raz!<br />
+        Dlaczego? Ponieważ wywołanie metody <em>Yield(1000)</em> nie powoduje jej wykonania z miejsca, a dopiero przy pierwszym odwołaniu się do kolekcji. Dodatkowo wykonuje się tylko tyle razy ile potrzeba, aby zwrócić wynik.</p>
+        <p>Ogromna oszczędność!</p>
+        <p>Jednak nie jest do, aż tak kolorowe.</p>
+        <p>Ponieważ, metoda <em>Yield</em> wykona się ZAWSZE gdy nastąpi odwołanie, do któregoś elementu.<br />
+        Co jeśli odwołamy się do elementu o indeksie 999? Pętla wewnątrz metody wykona się 1000 razy.<br />
+        I tutaj jeszcze jest ok, ponieważ w tym przypadku nie ma znaczenia czy użyjemy metody z yield czy nie, jednak jeśli odwołamy się do tego samego elementu kolejny raz, to pętla wykona się kolejny 1000 razy!</p>
+        <p>Z tego wynika, że nie jest to wartościowanie leniwe z prawdziwego zdarzenia. Brakuje mechanizmu trzymającego w pamięci wszystkie poprzednie wyniki.<br />
+        Odwołanie się do elementu #5 powinno zapisać w pamięci ten element, oraz wszystkie wcześniejsze (#1 #2 #3 i #4).</p>
+        <p>Tak, więc słowo kluczowe <strong>yield</strong>, może pomóc nam zaoszczędzić nieco czasu i zasobów, ale w pewnych przypadkach może być odwrotnie.</p>
+    </main>
+    <footer><a href="../../index.html">Adrian Ramzes</a></footer>
+  </body>
+</html>
