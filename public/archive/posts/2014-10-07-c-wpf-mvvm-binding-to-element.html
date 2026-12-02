@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../../default.css?v=2">
+    <title>C# WPF MVVM – Binding to element</title>
+    <style>
+      pre { background: rgba(127,127,127,0.12); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-size: 0.8em; line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <header><a href="../../index.html">Adrian Ramzes</a></header>
+    <main>
+        <h6>2014-10-07</h6>
+        <h1>C# WPF MVVM – Binding to element</h1>
+        <p>Dzisiaj obędzie się bez użycia wzorca <a href="2014-08-23-c-wpf-mvvm-nowy-projekt-project-template.html">MVVM</a>. To co chcę pokazać jest &quot;wykonywane&quot; jedynie po stronie widoku.</p>
+        <p>Nieraz zdarza się, że chcemy aby zachowanie niektórych kontrolek w naszym programie zależało od stanu innej kontrolki. Każdy chyba widział jak podczas instalacji nie możemy przejść do następnego kroku jeśli nie zaakceptujemy regulaminu. W tym przypadku <strong>button</strong> jest niedostępny, dopóki nie zmienimy stanu <strong>checkbox</strong>‚a. Tutaj WPF dostarcza nam mechanizm <strong>powiązań.</strong></p>
+        <p>Tak więc, bardzo prosty przykład:</p>
+        <p>Tworzymy CheckBox i nadajemy mu nazwę (Name).</p>
+        <pre><code class="language-xml">&lt;CheckBox Name=&quot;v_CheckBox&quot; Content=&quot;IsEnabled&quot;/&gt;
+</code></pre>
+        <p>Teraz dodajmy przycisk:</p>
+        <pre><code class="language-xml">&lt;Button HorizontalAlignment=&quot;Center&quot; VerticalAlignment=&quot;Center&quot; Content=&quot;Click!&quot;/&gt;
+</code></pre>
+        <p>Ok, póki co są to niezależne kontrolki.<br />
+        Spróbujmy powiązać stan checkbox'a ze stanem przycisku, a konkretniej to wartość własności <em>IsChecked</em> checkbox'a z wartością własności <em>IsEnabled</em> przycisku.<br />
+        W tym celu dodajemy do przycisku własność:</p>
+        <pre><code class="language-xml">IsEnabled=
+</code></pre>
+        <p>Jako wartość podajemy powiązanie z dwoma parametrami:</p>
+        <pre><code class="language-xml">{Binding ElementName=v_CheckBox, Path=IsChecked}
+</code></pre>
+        <p>ElementName jak nie trudno się domyśleć służy do wskazania na element, z którym chcemy powiązać, a <em>Path</em> oznacza z jakim properties.</p>
+        <p>Oczywiście możemy wiązać, ze sobą nie tylko wartości boolowskie, ale także string.<br />
+        W zasadzie to powiązać można ze sobą dowolne wartości, jednak wtedy trzeba dopisać <strong>Converter</strong>. O konwerterach napiszę innym razem 😉</p>
+        <p>Powiążemy jeszcze jedną właściwość naszego przycisku. Załóżmy, że dajemy użytkownikowi (z jakiejś dziwnej przyczyny) możliwość zmiany tekstu wyświetlanego wewnątrz przycisku.<br />
+        W tym celu dodajmy do naszego okna jeszcze jedną kontrolkę TexBox i nadajmy mu nazwę oraz jakiś wstępny tekst.</p>
+        <pre><code class="language-xml">&lt;TextBox Name=&quot;v_TextBox&quot; VerticalAlignment=&quot;Bottom&quot; HorizontalAlignment=&quot;Right&quot; Text=&quot;Click!&quot; Height=&quot;20&quot; Width=&quot;120&quot; Background=&quot;LightGray&quot;/&gt;
+</code></pre>
+        <p>Teraz wystarczy w naszym przycisku podmienić wcześniejszą wartość Content na powiązanie:</p>
+        <pre><code class="language-xml">{Binding ElementName=v_TextBox, Path=Text}
+</code></pre>
+        <p>Oto cała zawartość głównego kontenera:</p>
+        <pre><code class="language-xml">&lt;Grid&gt;
+    &lt;CheckBox Name=&quot;v_CheckBox&quot; Content=&quot;IsEnabled&quot; HorizontalAlignment=&quot;Left&quot; VerticalAlignment=&quot;Top&quot;/&gt;
+    &lt;Button HorizontalAlignment=&quot;Center&quot; VerticalAlignment=&quot;Center&quot; Content=&quot;{Binding ElementName=v_TextBox, Path=Text}&quot; IsEnabled=&quot;{Binding ElementName=v_CheckBox, Path=IsChecked}&quot;/&gt;
+    &lt;Label Content=&quot;Button Text:&quot; VerticalAlignment=&quot;Bottom&quot; HorizontalAlignment=&quot;Right&quot; Margin=&quot;0,0,120,0&quot;/&gt;
+    &lt;TextBox Name=&quot;v_TextBox&quot; VerticalAlignment=&quot;Bottom&quot; HorizontalAlignment=&quot;Right&quot; Text=&quot;Click!&quot; Height=&quot;20&quot; Width=&quot;120&quot; Background=&quot;LightGray&quot;/&gt;
+&lt;/Grid&gt;
+</code></pre>
+        <p>Efekt powinien być taki:</p>
+        <p><img src="../img/2014-10-07-c-wpf-mvvm-binding-to-element.png" alt="" /></p>
+        <p>I to chyba wszystko. Jak widać nie trzeba zawsze stosować wzorca MVVM i <a href="2014-10-02-c-wpf-mvvm-delegatecommand.html">CanExecute</a>. Czasami jest to strzelanie z armaty do muchy. Dlatego powstały powiązania, aby załatwić sprawę prostych zależności.</p>
+        <p><strong>Całość jak zawsze dostępna na <a href="https://github.com/AdrianRamzes/ElementBinding">GitHub!</a> 😉</strong></p>
+    </main>
+    <footer><a href="../../index.html">Adrian Ramzes</a></footer>
+  </body>
+</html>
