@@ -1,4 +1,7 @@
 /* thank you perfectmotherfuckingwebsite.com */
+/* When you change this file, bump the version in every page that links it:
+   find-and-replace "default.css?v=2" -> "default.css?v=3" across the repo
+   (pages and content/templates). Otherwise browsers keep the old cached copy. */
 
 :root {
   --fg: #444;
