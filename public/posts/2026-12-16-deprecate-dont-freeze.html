@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../default.css?v=2">
+    <title>Deprecate, Don't Freeze (v0.1 - very early draft)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+    <style>
+      main { --d-ink: #222; --d-quiet: #6b6a66; --d-blue: #2f6fd6; --d-green: #2e8b57; --d-orange: #e07a2e; --d-red: #d64545; }
+      @media (prefers-color-scheme: dark) {
+        main { --d-ink: #e6edf3; --d-quiet: #9aa4ae; --d-blue: #6ea8ff; --d-green: #4cc38a; --d-orange: #f0a060; --d-red: #ff7b72; }
+      }
+      .lead { opacity: 0.8; }
+      h1 small { font-size: 0.5em; font-weight: normal; opacity: 0.65; white-space: nowrap; }
+      pre { background: rgba(127,127,127,0.12); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-size: 0.8em; }
+      figure { margin: 2em 0; }
+      figure svg { width: 100%; height: auto; display: block; }
+      figure svg text { letter-spacing: 0.1em; word-spacing: 0.15em; }
+      figcaption { text-align: center; font-size: 0.85em; opacity: 0.75; margin-top: 0.4em; }
+      li { margin-bottom: 0.5em; }
+      .closing { text-align: center; margin-top: 2.5em; }
+    </style>
+  </head>
+  <body>
+    <header><a href="../index.html">Adrian Ramzes</a></header>
+    <main>
+      <h6>2026-12-16</h6>
+      <h1>Deprecate, Don't Freeze <small>(v0.1 - very early draft)</small></h1>
+      <p class="lead"><em>Just an idea - a halving schedule for old Bitcoin addresses.</em></p>
+      <p>A big enough quantum computer could work out a private key from a public key. Bitcoin's answer so far comes in two parts. <a href="https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki">BIP-360</a> adds a new quantum-resistant address type to move coins into. <a href="https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki">BIP-361</a> is the stick: first stop sending coins to old address types, then, on a flag day, stop accepting plain old signatures - so coins that never moved, and can't prove their owner some other way, are effectively frozen.</p>
+      <p>That would be a first for Bitcoin. Even Jameson Lopp, the lead author of BIP-361, <a href="https://decrypt.co/364450/new-bitcoin-proposal-would-freeze-tokens-to-counter-quantum-threat">said</a> he doesn't like it himself - he just likes the alternative even less.</p>
+      <p><strong>I think there is a middle path: don't switch old addresses off. Squeeze them.</strong></p>
+
+      <h3>The Idea</h3>
+      <p>Put a cap on how many transactions spending from old, deprecated addresses can go into a single block - and halve that cap on a schedule, just like the block reward:</p>
+      <ul>
+        <li>Start at <strong>1024</strong> per block.</li>
+        <li>Every <strong>10,000 blocks</strong> (about 10 weeks), divide by 2.</li>
+        <li>After 10 halvings - about 100,000 blocks, just under 2 years - the cap reaches <strong>1</strong>.</li>
+        <li><strong>And then it stays at 1. Forever. Never 0.</strong></li>
+      </ul>
+      <pre><code>1024 → 512 → 256 → 128 → 64 → 32 → 16 → 8 → 4 → 2 → 1 → 1 → 1 → …</code></pre>
+      <figure>
+        <svg viewBox="0 0 760 392" role="img" aria-label="Old-address spends allowed per block: 1024, halving every 10,000 blocks down to 1, then staying at 1 forever and never reaching 0" font-size="14" font-family="Patrick Hand, Comic Neue, Segoe Print, Bradley Hand, Chalkboard SE, cursive"><text x="96" y="30" font-size="13" font-weight="700" fill="var(--d-ink)">OLD-ADDRESS SPENDS ALLOWED PER BLOCK</text><path d="M96.0 278.0 Q392.3 276.5 690.0 278.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="282.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">1</text><path d="M96.0 256.0 Q393.6 254.1 690.0 256.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="260.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">2</text><path d="M96.0 234.0 Q393.1 233.4 690.0 234.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="238.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">4</text><path d="M96.0 212.0 Q391.2 212.0 690.0 212.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="216.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">8</text><path d="M96.0 190.0 Q391.1 189.7 690.0 190.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="194.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">16</text><path d="M96.0 168.0 Q391.3 166.2 690.0 168.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="172.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">32</text><path d="M96.0 146.0 Q392.7 147.4 690.0 146.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="150.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">64</text><path d="M96.0 124.0 Q391.5 122.8 690.0 124.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="128.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">128</text><path d="M96.0 102.0 Q393.5 104.0 690.0 102.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="106.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">256</text><path d="M96.0 80.0 Q393.3 79.5 690.0 80.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="84.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">512</text><path d="M96.0 58.0 Q394.9 56.0 690.0 58.0" fill="none" stroke="var(--d-quiet)" stroke-width="1" stroke-linecap="round" stroke-opacity="0.25" stroke-dasharray="2 6"></path><text x="84" y="62.5" text-anchor="end" font-size="12.5" fill="var(--d-quiet)">1024</text><path d="M94.0 44.0 Q95.4 187.1 94.0 332.0" fill="none" stroke="var(--d-ink)" stroke-width="2.2" stroke-linecap="round"></path><path d="M96.0 330.0 Q406.6 328.3 720.0 330.0" fill="none" stroke="var(--d-red)" stroke-width="2" stroke-linecap="round" stroke-dasharray="7 6"></path><text x="84" y="334.5" text-anchor="end" font-size="12.5" font-weight="700" fill="var(--d-red)">0</text><text x="545.7" y="352" font-size="13" fill="var(--d-red)">0 = frozen. Never reached.</text><path d="M583.9 286.0 Q583.2 305.4 583.9 322.0" fill="none" stroke="var(--d-quiet)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="3 5"></path><text x="593.9" y="309.0" font-size="13" fill="var(--d-quiet)">always a gap</text><path d="M96.0 58.0 Q115.9 58.4 138.4 58.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M138.4 58.0 Q139.0 68.4 138.4 80.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M138.4 80.0 Q159.8 78.1 180.9 80.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M180.9 80.0 Q179.1 89.7 180.9 102.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M180.9 102.0 Q202.8 101.7 223.3 102.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M223.3 102.0 Q222.5 113.4 223.3 124.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M223.3 124.0 Q244.3 123.1 265.7 124.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M265.7 124.0 Q266.9 135.9 265.7 146.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M265.7 146.0 Q285.9 146.3 308.1 146.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M308.1 146.0 Q308.2 158.7 308.1 168.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M308.1 168.0 Q330.3 167.1 350.6 168.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M350.6 168.0 Q352.5 177.3 350.6 190.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M350.6 190.0 Q371.5 191.1 393.0 190.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M393.0 190.0 Q391.6 201.0 393.0 212.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M393.0 212.0 Q412.4 212.7 435.4 212.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M435.4 212.0 Q436.5 223.3 435.4 234.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M435.4 234.0 Q458.1 233.2 477.9 234.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M477.9 234.0 Q478.6 245.4 477.9 256.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M477.9 256.0 Q499.4 255.8 520.3 256.0" fill="none" stroke="var(--d-orange)" stroke-width="2.8" stroke-linecap="round"></path><path d="M520.3 256.0 Q521.6 269.0 520.3 278.0" fill="none" stroke="var(--d-orange)" stroke-width="2.2" stroke-linecap="round"></path><path d="M520.3 278.0 Q618.0 278.7 716.0 278.0" fill="none" stroke="var(--d-green)" stroke-width="3" stroke-linecap="round"></path><path d="M711.0 273.0 L720.0 278.0 L711.0 283.0" fill="none" stroke="var(--d-green)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><text x="528.8" y="248.0" font-size="13.5" font-weight="700" fill="var(--d-ink)">floor: 1 per block</text><text x="528.8" y="266.0" font-size="13.5" font-weight="700" fill="var(--d-green)">forever</text><text x="149.0" y="62.0" font-size="13" fill="var(--d-ink)">&#8592; start: 1024</text><text x="248.7" y="93.2" font-size="13" fill="var(--d-quiet)">&#247;2 every 10,000 blocks (~10 weeks)</text><path d="M96.0 326.0 Q94.2 331.9 96.0 336.0" fill="none" stroke="var(--d-ink)" stroke-width="1.6" stroke-linecap="round"></path><text x="96.0" y="354" text-anchor="middle" font-size="12.5" fill="var(--d-quiet)">0</text><path d="M308.1 326.0 Q308.7 333.2 308.1 336.0" fill="none" stroke="var(--d-ink)" stroke-width="1.6" stroke-linecap="round"></path><text x="308.1" y="354" text-anchor="middle" font-size="12.5" fill="var(--d-quiet)">50k</text><path d="M520.3 326.0 Q521.6 330.1 520.3 336.0" fill="none" stroke="var(--d-ink)" stroke-width="1.6" stroke-linecap="round"></path><text x="520.3" y="354" text-anchor="middle" font-size="12.5" fill="var(--d-quiet)">100k</text><path d="M690.0 326.0 Q689.5 331.7 690.0 336.0" fill="none" stroke="var(--d-ink)" stroke-width="1.6" stroke-linecap="round"></path><text x="308.1" y="374" text-anchor="middle" font-size="13" fill="var(--d-quiet)">blocks after activation (100k blocks &#8776; 1.9 years)</text></svg>
+        <figcaption>The cap halves every 10,000 blocks, then stays at 1 - it never hits 0</figcaption>
+      </figure>
+      <p>Before the floor, about 20 million old-address spends fit through the funnel (10,000 × (1024 + 512 + … + 2)). After that, 1 per block is still 144 a day - roughly 52,000 a year. <strong>Slow and expensive, but never impossible.</strong> No address is ever fully disabled, so in theory no coin is ever frozen.</p>
+
+      <h3>Why Never Zero</h3>
+      <ul>
+        <li><strong>No confiscation.</strong> Bitcoin's oldest promise is simple: if you hold the key, you can move your coins. A hard freeze breaks that promise. A rate limit only makes you wait in line.</li>
+        <li><strong>Lost keys can still come home.</strong> Someone who finds a paper wallet in a drawer in 2045 can still move it - they just have to pay for one of the few slots.</li>
+        <li><strong>A price instead of a deadline.</strong> The shrinking lane gets auctioned through fees, so moving early is cheap and moving late is expensive. The market does the nagging - and every Bitcoiner already understands halvings.</li>
+        <li><strong>A circuit breaker.</strong> If someone does show up with a working quantum computer, they can't drain millions of coins in an afternoon and dump them on the market. They have to fight for the same tiny lane as everybody else. A slow leak instead of a crash.</li>
+      </ul>
+
+      <h3>The Fine Print</h3>
+      <ul>
+        <li><strong>Count inputs, not transactions.</strong> One transaction can sweep thousands of old addresses at once, so the cap should really be on old-address inputs per block. Otherwise "1 per block" means nothing.</li>
+        <li><strong>It slows a thief down, it doesn't stop him.</strong> Stolen coins cost the attacker nothing, so he can outbid honest owners for the slot. Even then the floor caps him at around 52,000 spends a year - and the real owners had years of warning to move first.</li>
+        <li><strong>Which addresses?</strong> Start with the ones whose public key is already out in the open - old pay-to-pubkey outputs, reused addresses, Taproot key-path - and later everything signed with ECDSA or Schnorr.</li>
+        <li><strong>It's a soft fork.</strong> The rule only makes blocks stricter, so old nodes keep following the chain. It also needs a quantum-safe address type to migrate to first.</li>
+        <li><strong>The numbers are placeholders.</strong> 1024 and 10,000 blocks are a starting point. The first cap should sit close to real old-address traffic, so the first step is felt rather than a cliff - and the interval could just as well be a year.</li>
+      </ul>
+
+      <p class="closing"><strong>Deprecate, don't freeze. Halve it, but never to zero.</strong></p>
+    </main>
+    <footer><a href="../index.html">Adrian Ramzes</a></footer>
+  </body>
+</html>
