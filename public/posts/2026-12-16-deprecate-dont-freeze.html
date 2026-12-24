@@ -4,14 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="../default.css?v=2">
-    <title>Deprecate, Don't Freeze (v0.1 - very early draft)</title>
+    <title>Deprecate, Don't Freeze (draft)</title>
     <style>
       main { --d-ink: #222; --d-quiet: #6b6a66; --d-blue: #2f6fd6; --d-green: #2e8b57; --d-orange: #e07a2e; --d-red: #d64545; }
       @media (prefers-color-scheme: dark) {
         main { --d-ink: #e6edf3; --d-quiet: #9aa4ae; --d-blue: #6ea8ff; --d-green: #4cc38a; --d-orange: #f0a060; --d-red: #ff7b72; }
       }
-      .lead { opacity: 0.8; }
-      h1 small { font-size: 0.5em; font-weight: normal; opacity: 0.65; white-space: nowrap; }
+      .draft-note { border-left: 4px solid var(--d-orange); background: rgba(224,122,46,0.10); border-radius: 4px; padding: 10px 14px; }
       pre { background: rgba(127,127,127,0.12); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-size: 0.8em; }
       figure { margin: 2em 0; }
       figure svg { width: 100%; height: auto; display: block; }
@@ -24,8 +23,8 @@
     <header><a href="../index.html">Adrian Ramzes</a></header>
     <main>
       <h6>2026-12-16</h6>
-      <h1>Deprecate, Don't Freeze <small>(v0.1 - very early draft)</small></h1>
-      <p class="lead"><em>Just an idea - a halving schedule for old Bitcoin addresses.</em></p>
+      <h1>Deprecate, Don't Freeze</h1>
+      <p class="draft-note"><strong>Draft - initial idea (v0.1).</strong> I'm thinking out loud here, not presenting a finished proposal: a halving schedule for old Bitcoin addresses. All numbers are example parameters.</p>
       <p>A big enough quantum computer could work out a private key from a public key. Bitcoin's answer so far comes in two parts. <a href="https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki">BIP-360</a> adds a new quantum-resistant address type to move coins into. <a href="https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki">BIP-361</a> is the stick: first stop sending coins to old address types, then, on a flag day, stop accepting plain old signatures - so coins that never moved, and can't prove their owner some other way, are effectively frozen.</p>
       <p>That would be a first for Bitcoin. Even Jameson Lopp, the lead author of BIP-361, <a href="https://decrypt.co/364450/new-bitcoin-proposal-would-freeze-tokens-to-counter-quantum-threat">said</a> he doesn't like it himself - he just likes the alternative even less.</p>
       <p><strong>I think there is a middle path: don't switch old addresses off. Squeeze them.</strong></p>
